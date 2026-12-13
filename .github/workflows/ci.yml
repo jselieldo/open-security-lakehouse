@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      coverage: ${{ steps.coverage.outputs.percentage }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Run lint
+        run: make lint
+
+      - name: Run tests with coverage
+        env:
+          PYTEST_ADDOPTS: --cov-report=xml:coverage.xml
+        run: make test
+
+      - name: Read measured coverage
+        id: coverage
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+
+          report = ET.parse("coverage.xml").getroot()
+          covered = int(report.attrib["lines-covered"])
+          total = int(report.attrib["lines-valid"])
+          if not 0 <= covered <= total or total == 0:
+              raise SystemExit("Invalid line counts in coverage.xml")
+
+          percentage = f"{covered / total:.1%}"
+          print(f"Line coverage: {percentage} ({covered}/{total})")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"percentage={percentage}", file=output)
+          PY
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: error
+
+  publish-coverage:
+    name: Publish coverage check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: write
+
+    steps:
+      - name: Attach coverage to the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COVERAGE: ${{ needs.lint-and-test.outputs.coverage }}
+        run: |
+          test -n "$COVERAGE"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/check-runs" \
+            -f name='OSL line coverage' \
+            -f head_sha="$GITHUB_SHA" \
+            -f status=completed \
+            -f conclusion=success \
+            -f details_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -F 'output[title]'="$COVERAGE" \
+            -F 'output[summary]'="Measured line coverage: $COVERAGE. See the coverage artifact for the XML report." \
+            --jq '"Published line coverage: \(.output.title)"'

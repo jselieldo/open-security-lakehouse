@@ -1,5 +1,32 @@
 # Open Security Lakehouse
 
+[![CI](https://github.com/jselieldo/open-security-lakehouse/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/jselieldo/open-security-lakehouse/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2Fjselieldo%2Fopen-security-lakehouse%2Fcommits%2Fmain%2Fcheck-runs%3Fcheck_name%3DOSL%2520line%2520coverage%26filter%3Dlatest&query=%24.check_runs%5B0%5D.output.title&label=coverage)](https://github.com/jselieldo/open-security-lakehouse/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+
+Licensed under [Apache-2.0](LICENSE).
+
+```mermaid
+flowchart LR
+    subgraph Homelab["Single-host homelab"]
+        Docker["Host-side Docker collectors"] -->|"HTTP · loopback"| API["FastAPI"]
+        Vector["Vector · disk buffer"] -->|"HTTP · Compose network"| API
+        Keycloak["Keycloak"] --> IdentityDB["PostgreSQL · identity"]
+        API --> MetadataDB["PostgreSQL · operational metadata"]
+        Worker["Detection worker"] --> MetadataDB
+        API -->|"S3 · telemetry and evidence"| Lake["SeaweedFS"]
+        Worker -->|"S3 · read events, write evidence"| Lake
+        Prometheus -->|Scrapes| API
+        Prometheus -->|Scrapes| Vector
+        Grafana -->|Queries| Prometheus
+        Prometheus -->|Platform alerts| Alertmanager
+    end
+
+    Linux["Linux syslog"] -->|"TCP 6514 · mTLS"| Vector
+    Windows["Windows Event Log"] -->|"TCP 6514 · mTLS"| Vector
+    Browser["Operator browser"] -->|"OIDC + PKCE · loopback / SSH tunnel"| Keycloak
+    Browser -->|"Console and API · loopback / SSH tunnel"| API
+```
+
 Milestone 12 starts an observed asset inventory. Accepted telemetry now updates
 derived host/IP metadata in PostgreSQL, while complete security events remain in
 object storage. The authenticated console correlates an asset across sources and
@@ -17,8 +44,10 @@ Milestone 10 added a dedicated detection worker, Alertmanager and alert triage.
 Prometheus and Grafana provide ingestion, dependency and lake metrics.
 
 This is a development foundation, not a production-ready SIEM. The Compose topology is
-single-host and has no high availability or browser-facing TLS termination. Network syslog
-collectors use a private mTLS listener.
+single-host and has no high availability or browser-facing TLS termination.
+Network syslog requires mTLS on TCP 6514. Vector accepts connections from the configured
+`SYSLOG_ALLOWED_CIDR` and requires a valid client certificate. Host-side Docker
+collectors send events directly to the API over loopback.
 
 ## Prerequisites
 
@@ -353,5 +382,4 @@ The default keeps raw, normalized, and quarantine data for 90 days; detection ar
 365 days; and compacted source batches for 14 days. No unknown object prefix is deleted. See
 [the retention runbook](docs/runbooks/lake-retention.md).
 
-The next security increment should replace trusted-LAN collector credentials with mTLS.
 Firewall/router and application parsers remain pending real sanitized samples.
