@@ -1,5 +1,7 @@
 # Open Security Lakehouse
 
+Licensed under [Apache-2.0](LICENSE).
+
 Milestone 12 starts an observed asset inventory. Accepted telemetry now updates
 derived host/IP metadata in PostgreSQL, while complete security events remain in
 object storage. The authenticated console correlates an asset across sources and
