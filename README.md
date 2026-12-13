@@ -41,8 +41,10 @@ Milestone 10 added a dedicated detection worker, Alertmanager and alert triage.
 Prometheus and Grafana provide ingestion, dependency and lake metrics.
 
 This is a development foundation, not a production-ready SIEM. The Compose topology is
-single-host and has no high availability or browser-facing TLS termination. Network syslog
-collectors use a private mTLS listener.
+single-host and has no high availability or browser-facing TLS termination.
+Network syslog requires mTLS on TCP 6514. Vector accepts connections from the configured
+`SYSLOG_ALLOWED_CIDR` and requires a valid client certificate. Host-side Docker
+collectors send events directly to the API over loopback.
 
 ## Prerequisites
 
@@ -377,5 +379,4 @@ The default keeps raw, normalized, and quarantine data for 90 days; detection ar
 365 days; and compacted source batches for 14 days. No unknown object prefix is deleted. See
 [the retention runbook](docs/runbooks/lake-retention.md).
 
-The next security increment should replace trusted-LAN collector credentials with mTLS.
 Firewall/router and application parsers remain pending real sanitized samples.
