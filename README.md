@@ -2,6 +2,28 @@
 
 Licensed under [Apache-2.0](LICENSE).
 
+```mermaid
+flowchart LR
+    subgraph Homelab["Single-host homelab"]
+        Docker["Host-side Docker collectors"] -->|"HTTP · loopback"| API["FastAPI"]
+        Vector["Vector · disk buffer"] -->|"HTTP · Compose network"| API
+        Keycloak["Keycloak"] --> IdentityDB["PostgreSQL · identity"]
+        API --> MetadataDB["PostgreSQL · operational metadata"]
+        Worker["Detection worker"] --> MetadataDB
+        API -->|"S3 · telemetry and evidence"| Lake["SeaweedFS"]
+        Worker -->|"S3 · read events, write evidence"| Lake
+        Prometheus -->|Scrapes| API
+        Prometheus -->|Scrapes| Vector
+        Grafana -->|Queries| Prometheus
+        Prometheus -->|Platform alerts| Alertmanager
+    end
+
+    Linux["Linux syslog"] -->|"TCP 6514 · mTLS"| Vector
+    Windows["Windows Event Log"] -->|"TCP 6514 · mTLS"| Vector
+    Browser["Operator browser"] -->|"OIDC + PKCE · loopback / SSH tunnel"| Keycloak
+    Browser -->|"Console and API · loopback / SSH tunnel"| API
+```
+
 Milestone 12 starts an observed asset inventory. Accepted telemetry now updates
 derived host/IP metadata in PostgreSQL, while complete security events remain in
 object storage. The authenticated console correlates an asset across sources and
