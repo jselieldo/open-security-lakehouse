@@ -1,5 +1,8 @@
 # Open Security Lakehouse
 
+[![CI](https://github.com/jselieldo/open-security-lakehouse/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/jselieldo/open-security-lakehouse/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2Fjselieldo%2Fopen-security-lakehouse%2Fcommits%2Fmain%2Fcheck-runs%3Fcheck_name%3DOSL%2520line%2520coverage%26filter%3Dlatest&query=%24.check_runs%5B0%5D.output.title&label=coverage)](https://github.com/jselieldo/open-security-lakehouse/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+
 Licensed under [Apache-2.0](LICENSE).
 
 ```mermaid
